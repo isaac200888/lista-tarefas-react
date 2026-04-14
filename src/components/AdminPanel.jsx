@@ -1,55 +1,64 @@
-// src/components/AdminPanel.jsx
 import React, { useEffect, useState } from "react";
-import { db } from "../firebase"; // << CORRIGIDO
-import { collection, getDocs, updateDoc, doc } from "firebase/firestore";
+import { db } from "../firebase";
+import {
+  collection,
+  getDocs,
+  updateDoc,
+  deleteDoc,
+  doc,
+} from "firebase/firestore";
 
 export default function AdminPanel() {
-  const [featureFlags, setFeatureFlags] = useState([]);
   const [users, setUsers] = useState([]);
 
-  const fetchFeatureFlags = async () => {
-    const data = await getDocs(collection(db, "featureFlags"));
-    setFeatureFlags(data.docs.map(doc => ({ ...doc.data(), id: doc.id })));
-  };
-
-  const fetchUsers = async () => {
-    const data = await getDocs(collection(db, "users"));
-    setUsers(data.docs.map(doc => ({ ...doc.data(), id: doc.id })));
-  };
-
-  const toggleFeature = async (id, current) => {
-    await updateDoc(doc(db, "featureFlags", id), { enabled: !current });
-    fetchFeatureFlags();
-  };
-
-  const toggleAdmin = async (id, current) => {
-    await updateDoc(doc(db, "users", id), { isAdmin: !current });
-    fetchUsers();
+  const load = async () => {
+    const snap = await getDocs(collection(db, "users"));
+    setUsers(snap.docs.map((d) => ({ ...d.data(), id: d.id })));
   };
 
   useEffect(() => {
-    fetchFeatureFlags();
-    fetchUsers();
+    load();
   }, []);
+
+  const toggleAdmin = async (id, value) => {
+    await updateDoc(doc(db, "users", id), {
+      isAdmin: !value,
+    });
+    load();
+  };
+
+  const toggleBlock = async (id, value) => {
+    await updateDoc(doc(db, "users", id), {
+      blocked: !value,
+    });
+    load();
+  };
+
+  const remove = async (id) => {
+    await deleteDoc(doc(db, "users", id));
+    load();
+  };
 
   return (
     <div>
-      <h2>Painel Administrativo</h2>
-      <h3>Feature Flags</h3>
+      <h2>Admin Panel</h2>
+
       <ul>
-        {featureFlags.map(flag => (
-          <li key={flag.id}>
-            {flag.name}: {flag.enabled ? "ON" : "OFF"}
-            <button onClick={() => toggleFeature(flag.id, flag.enabled)}>Alternar</button>
-          </li>
-        ))}
-      </ul>
-      <h3>Usuários</h3>
-      <ul>
-        {users.map(u => (
+        {users.map((u) => (
           <li key={u.id}>
-            {u.displayName} ({u.email}) - Admin: {u.isAdmin ? "Sim" : "Não"}
-            <button onClick={() => toggleAdmin(u.id, u.isAdmin)}>Alternar Admin</button>
+            {u.email} | Admin: {String(u.isAdmin)} | Blocked: {String(u.blocked)}
+
+            <button onClick={() => toggleAdmin(u.id, u.isAdmin)}>
+              Admin
+            </button>
+
+            <button onClick={() => toggleBlock(u.id, u.blocked)}>
+              Bloquear
+            </button>
+
+            <button onClick={() => remove(u.id)}>
+              Excluir
+            </button>
           </li>
         ))}
       </ul>
